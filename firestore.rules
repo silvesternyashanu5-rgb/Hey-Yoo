@@ -1,0 +1,423 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isMaster() {
+      return isVerifiedUser() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.lower() in [
+          'silvesternyashanu69@gmail.com',
+          'silvesternyashanu5@gmail.com'
+        ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'username', 'photoUrl',
+          'about', 'phoneNumber', 'phoneVerified', 'isVip', 'isMaster',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'username', 'photoUrl',
+          'about', 'phoneNumber', 'phoneVerified', 'isVip', 'isMaster',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() <= 40 &&
+        data.photoUrl is string && data.photoUrl.size() <= 500 &&
+        data.about is string && data.about.size() <= 240 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 32 &&
+        data.phoneVerified is bool &&
+        data.isVip is bool &&
+        data.isMaster is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserInvite(data) {
+      return data.keys().hasAll(['ownerId', 'channel', 'recipient', 'contactHash', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'channel', 'recipient', 'contactHash', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.channel in ['email', 'phone', 'link'] &&
+        data.recipient is string && data.recipient.size() >= 1 && data.recipient.size() <= 200 &&
+        data.contactHash is string && data.contactHash.size() >= 1 && data.contactHash.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOwnedRoom(data) {
+      return data.keys().hasAll([
+          'roomId', 'ownerId', 'roomCode', 'title', 'status',
+          'lastMessage', 'endedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomId', 'ownerId', 'roomCode', 'title', 'status',
+          'lastMessage', 'endedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.roomId) &&
+        isValidId(data.ownerId) &&
+        data.roomCode is string && data.roomCode.size() >= 1 && data.roomCode.size() <= 32 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.status in ['active', 'ended'] &&
+        data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+        data.endedAt is string && data.endedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOwnedRoomMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'reaction', 'createdAt']) &&
+        data.keys().hasOnly(['senderId', 'senderName', 'text', 'reaction', 'createdAt']) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.reaction is string && data.reaction.size() <= 16 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDirectoryUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'username', 'photoUrl',
+          'about', 'emailHash', 'phoneHash', 'isVip', 'isDiscoverable', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'username', 'photoUrl',
+          'about', 'emailHash', 'phoneHash', 'isVip', 'isDiscoverable', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() <= 40 &&
+        data.photoUrl is string && data.photoUrl.size() <= 500 &&
+        data.about is string && data.about.size() <= 240 &&
+        data.emailHash is string && data.emailHash.size() <= 128 &&
+        data.phoneHash is string && data.phoneHash.size() <= 128 &&
+        data.isVip is bool &&
+        data.isDiscoverable is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll([
+          'chatId', 'participantIds', 'participantNames', 'participantVips',
+          'lastMessage', 'lastMessageAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'chatId', 'participantIds', 'participantNames', 'participantVips',
+          'lastMessage', 'lastMessageAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.chatId) &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        data.participantIds[0] is string && isValidId(data.participantIds[0]) &&
+        data.participantIds[1] is string && isValidId(data.participantIds[1]) &&
+        data.participantNames is map &&
+        data.participantVips is map &&
+        data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['senderId', 'senderName', 'text', 'status', 'createdAt']) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.status in ['sent', 'delivered', 'read'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCallRecord(data) {
+      return data.keys().hasAll([
+          'callerId', 'receiverId', 'participantIds', 'peerName',
+          'peerVip', 'callType', 'status', 'durationSeconds', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'callerId', 'receiverId', 'participantIds', 'peerName',
+          'peerVip', 'callType', 'status', 'durationSeconds', 'createdAt'
+        ]) &&
+        isValidId(data.callerId) &&
+        isValidId(data.receiverId) &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        data.participantIds[0] is string && isValidId(data.participantIds[0]) &&
+        data.participantIds[1] is string && isValidId(data.participantIds[1]) &&
+        data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 80 &&
+        data.peerVip is bool &&
+        data.callType in ['voice', 'video'] &&
+        data.status in ['completed', 'missed', 'declined'] &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMasterNote(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderEmail', 'senderName', 'type',
+          'text', 'targetUid', 'targetName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderUid', 'senderEmail', 'senderName', 'type',
+          'text', 'targetUid', 'targetName', 'createdAt'
+        ]) &&
+        isValidId(data.senderUid) &&
+        data.senderEmail is string && data.senderEmail.size() <= 200 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.type in ['note', 'vip_grant', 'vip_revoke', 'master_dm'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.targetUid is string && data.targetUid.size() <= 128 &&
+        data.targetName is string && data.targetName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isChatParticipant(chatId) {
+      return request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+    }
+
+    function isOwnedRoomOwner(uid, roomId) {
+      return get(/databases/$(database)/documents/users/$(uid)/rooms/$(roomId)).data.ownerId == request.auth.uid;
+    }
+
+    function isOwnedRoomActive(uid, roomId) {
+      return get(/databases/$(database)/documents/users/$(uid)/rooms/$(roomId)).data.status == 'active';
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profiles (PII isolated; only owner or Master can read)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isMaster());
+      allow list: if isMaster();
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == uid &&
+        incoming().isVip == false &&
+        incoming().isMaster == isMaster() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isVerifiedUser() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().isMaster == existing().isMaster &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Master verifying/unverifying VIP status
+          (isMaster() && incoming().diff(existing()).affectedKeys().hasOnly(['isVip', 'updatedAt'])) ||
+          // Tier 2: Owner updating own profile fields (cannot change isVip or isMaster)
+          (isOwner(uid) &&
+            incoming().isVip == existing().isVip &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'username', 'photoUrl', 'about',
+              'phoneNumber', 'phoneVerified', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+
+      // 1a. Private Invited Contacts subcollection (strictly owner-only)
+      match /invites/{inviteId} {
+        allow get: if isValidId(uid) && isValidId(inviteId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) &&
+          isValidId(inviteId) &&
+          isOwner(uid) &&
+          isValidUserInvite(incoming()) &&
+          incoming().ownerId == uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(inviteId) && isOwner(uid);
+      }
+
+      // 1b. Owned Chat Rooms subcollection (strictly owner-only, terminal state lock when ended)
+      match /rooms/{roomId} {
+        allow get: if isValidId(uid) && isValidId(roomId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) &&
+          isValidId(roomId) &&
+          isOwner(uid) &&
+          isValidOwnedRoom(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().ownerId == uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) &&
+          isValidId(roomId) &&
+          isOwner(uid) &&
+          isValidOwnedRoom(incoming()) &&
+          existing().status == 'active' &&
+          incoming().roomId == existing().roomId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().roomCode == existing().roomCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'status', 'lastMessage', 'endedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(roomId) && isOwner(uid);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(uid) && isValidId(roomId) && isValidId(messageId) && isOwner(uid) && isOwnedRoomOwner(uid, roomId);
+          allow list: if isValidId(uid) && isValidId(roomId) && isOwner(uid) && isOwnedRoomOwner(uid, roomId);
+          allow create: if isValidId(uid) &&
+            isValidId(roomId) &&
+            isValidId(messageId) &&
+            isOwner(uid) &&
+            isValidOwnedRoomMessage(incoming()) &&
+            incoming().senderId == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            isOwnedRoomOwner(uid, roomId) &&
+            isOwnedRoomActive(uid, roomId);
+          allow update: if isValidId(uid) &&
+            isValidId(roomId) &&
+            isValidId(messageId) &&
+            isOwner(uid) &&
+            isValidOwnedRoomMessage(incoming()) &&
+            isOwnedRoomOwner(uid, roomId) &&
+            isOwnedRoomActive(uid, roomId) &&
+            incoming().senderId == existing().senderId &&
+            incoming().senderName == existing().senderName &&
+            incoming().text == existing().text &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reaction']);
+          allow delete: if false;
+        }
+      }
+    }
+
+    // 2. Invite-Matched Non-Master Directory (Strictly excludes Master accounts for maximum privacy)
+    match /directory/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && existing().isDiscoverable == true;
+      allow list: if isVerifiedUser() && resource.data.isDiscoverable == true;
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        !isMaster() &&
+        isValidDirectoryUser(incoming()) &&
+        incoming().uid == uid &&
+        incoming().isVip == false &&
+        incoming().isDiscoverable == true &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isVerifiedUser() &&
+        isValidDirectoryUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().isDiscoverable == existing().isDiscoverable &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Master updating VIP status on a directory profile
+          (isMaster() && incoming().diff(existing()).affectedKeys().hasOnly(['isVip', 'updatedAt'])) ||
+          // Tier 2: Owner (non-Master) updating own directory card
+          (isOwner(uid) && !isMaster() &&
+            incoming().isVip == existing().isVip &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'username', 'photoUrl', 'about', 'phoneHash', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(uid) && isMaster();
+    }
+
+    // 3. Direct Chat Threads
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isVerifiedUser() && (request.auth.uid in existing().participantIds);
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.participantIds);
+      allow create: if isValidId(chatId) &&
+        isVerifiedUser() &&
+        isValidChatThread(incoming()) &&
+        incoming().chatId == chatId &&
+        (request.auth.uid in incoming().participantIds) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(chatId) &&
+        isVerifiedUser() &&
+        isValidChatThread(incoming()) &&
+        (request.auth.uid in existing().participantIds) &&
+        incoming().chatId == existing().chatId &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'participantNames', 'participantVips', 'lastMessage', 'lastMessageAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // 3a. Messages subcollection (Master Gate checks parent chat participants)
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && isVerifiedUser() && isChatParticipant(chatId);
+        allow list: if isValidId(chatId) && isVerifiedUser() && isChatParticipant(chatId);
+        allow create: if isValidId(chatId) &&
+          isValidId(messageId) &&
+          isVerifiedUser() &&
+          isValidChatMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isChatParticipant(chatId);
+        allow update: if isValidId(chatId) &&
+          isValidId(messageId) &&
+          isVerifiedUser() &&
+          isValidChatMessage(incoming()) &&
+          isChatParticipant(chatId) &&
+          incoming().senderId == existing().senderId &&
+          incoming().senderName == existing().senderName &&
+          incoming().text == existing().text &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+    }
+
+    // 4. Call History Records
+    match /calls/{callId} {
+      allow get: if isValidId(callId) && isVerifiedUser() && (request.auth.uid in existing().participantIds);
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.participantIds);
+      allow create: if isValidId(callId) &&
+        isVerifiedUser() &&
+        isValidCallRecord(incoming()) &&
+        incoming().callerId == request.auth.uid &&
+        (request.auth.uid in incoming().participantIds) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 5. Master Personal Chat & VIP Audit Log (Strictly Master-Only)
+    match /master_chats/{noteId} {
+      allow get: if isValidId(noteId) && isMaster();
+      allow list: if isMaster();
+      allow create: if isValidId(noteId) &&
+        isMaster() &&
+        isValidMasterNote(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(noteId) && isMaster();
+    }
+  }
+}

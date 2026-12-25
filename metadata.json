@@ -1,0 +1,6 @@
+{
+  "name": "Hey Yoo",
+  "description": "Chats, voice and video calls with the people you care about — plus JAIS multilingual AI and verified VIP communities.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

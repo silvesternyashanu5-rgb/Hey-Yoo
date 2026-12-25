@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII, verification status, and account metadata. Readable only by owner or Master accounts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "about": { "type": "string", "maxLength": 240 },
+        "phoneNumber": { "type": "string", "maxLength": 32 },
+        "phoneVerified": { "type": "boolean" },
+        "isVip": { "type": "boolean" },
+        "isMaster": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "username", "photoUrl", "about", "phoneNumber", "phoneVerified", "isVip", "isMaster", "createdAt", "updatedAt"]
+    },
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Private record of people invited by the user so only invited contacts can appear in chat search.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["email", "phone", "link"] },
+        "recipient": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "contactHash": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "channel", "recipient", "contactHash", "createdAt"]
+    },
+    "OwnedRoom": {
+      "title": "OwnedRoom",
+      "description": "Persistent saved Chat Room owned by the user account (including rooms claimed from Open Chat login).",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "ended"] },
+        "lastMessage": { "type": "string", "maxLength": 1000 },
+        "endedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "ownerId", "roomCode", "title", "status", "lastMessage", "endedAt", "createdAt", "updatedAt"]
+    },
+    "OwnedRoomMessage": {
+      "title": "OwnedRoomMessage",
+      "description": "Saved message inside an owned Chat Room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "reaction": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "reaction", "createdAt"]
+    },
+    "DirectoryUser": {
+      "title": "DirectoryUser",
+      "description": "Non-Master directory entry matched strictly against a user's sent invitations. Master accounts are strictly excluded for maximum privacy.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "about": { "type": "string", "maxLength": 240 },
+        "emailHash": { "type": "string", "maxLength": 128 },
+        "phoneHash": { "type": "string", "maxLength": 128 },
+        "isVip": { "type": "boolean" },
+        "isDiscoverable": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "username", "photoUrl", "about", "emailHash", "phoneHash", "isVip", "isDiscoverable", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Direct 1-on-1 chat thread between two participants.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "participantVips": { "type": "object" },
+        "lastMessage": { "type": "string", "maxLength": 1000 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "participantIds", "participantNames", "participantVips", "lastMessage", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a direct chat thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["sent", "delivered", "read"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "status", "createdAt"]
+    },
+    "CallRecord": {
+      "title": "CallRecord",
+      "description": "Voice or video call log between two participants.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "peerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "peerVip": { "type": "boolean" },
+        "callType": { "type": "string", "enum": ["voice", "video"] },
+        "status": { "type": "string", "enum": ["completed", "missed", "declined"] },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "receiverId", "participantIds", "peerName", "peerVip", "callType", "status", "durationSeconds", "createdAt"]
+    },
+    "MasterNote": {
+      "title": "MasterNote",
+      "description": "Private Master Personal Chat entries and VIP verification audit logs accessible strictly to Master accounts.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderEmail": { "type": "string", "maxLength": 200 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["note", "vip_grant", "vip_revoke", "master_dm"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderEmail", "senderName", "type", "text", "targetUid", "targetName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII and VIP status."
+    },
+    "/users/{uid}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Private invited contacts list owned by the user."
+    },
+    "/users/{uid}/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OwnedRoom" },
+      "description": "Saved personal/claimed Chat Rooms owned by the user account."
+    },
+    "/users/{uid}/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/OwnedRoomMessage" },
+      "description": "Saved messages inside an owned Chat Room."
+    },
+    "/directory/{uid}": {
+      "schema": { "$ref": "#/entities/DirectoryUser" },
+      "description": "Non-Master directory entries matched against user invitations."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "1-on-1 chat threads."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a chat thread."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallRecord" },
+      "description": "Voice and video call history records."
+    },
+    "/master_chats/{noteId}": {
+      "schema": { "$ref": "#/entities/MasterNote" },
+      "description": "Strictly Master-only personal chat and VIP verification log."
+    }
+  }
+}

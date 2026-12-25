@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F9F7F1;
+    color: #17211E;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.hey-gradient {
+  background: linear-gradient(110deg, #0F6B5D 0%, #2A7D63 45%, #DC7A57 100%);
+}
+
+.hey-gradient-hover:hover {
+  background: linear-gradient(110deg, #0C5A4E 0%, #236B55 45%, #CC6B49 100%);
+}
+
+.hey-banner-gradient {
+  background: linear-gradient(135deg, #0E6659 0%, #257A60 52%, #DF7F5B 100%);
+}
