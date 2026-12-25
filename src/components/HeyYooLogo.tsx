@@ -1,11 +1,21 @@
 import React from 'react';
 
+const LOGO_PRIMARY_SRC = `${import.meta.env.BASE_URL}assets/aistudio/1797028557067_594a5cc0.png`;
+const LOGO_FALLBACK_SRC = `${import.meta.env.BASE_URL}pwa-192x192.png`;
+
 export const HeyYooLogoMark: React.FC<{ className?: string }> = ({ className = 'w-14 h-14' }) => (
   <img
-    src="/assets/aistudio/1797028557067_594a5cc0.png"
+    src={LOGO_PRIMARY_SRC}
     alt="Hey Yoo logo"
     className={`object-contain rounded-2xl select-none shrink-0 ${className}`}
     draggable={false}
+    onError={(e) => {
+      const img = e.currentTarget;
+      if (!img.dataset.fallbackUsed) {
+        img.dataset.fallbackUsed = '1';
+        img.src = LOGO_FALLBACK_SRC;
+      }
+    }}
   />
 );
 
