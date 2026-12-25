@@ -6,13 +6,23 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const rawBase = (process.env.VITE_BASE_PATH || '/').trim();
+  const basePath =
+    rawBase === '/'
+      ? '/'
+      : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
+  const withBase = (assetPath: string) =>
+    `${basePath}${assetPath.replace(/^\/+/, '')}`;
+
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.ico',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -22,7 +32,7 @@ export default defineConfig(() => {
           'screenshot-wide.png',
         ],
         manifest: {
-          id: '/',
+          id: basePath,
           name: 'Hey Yoo',
           short_name: 'Hey Yoo',
           description:
@@ -34,25 +44,25 @@ export default defineConfig(() => {
           display: 'standalone',
           display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
           orientation: 'any',
-          start_url: '/',
-          scope: '/',
+          start_url: basePath,
+          scope: basePath,
           prefer_related_applications: false,
           categories: ['social', 'communication'],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: withBase('pwa-192x192.png'),
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: withBase('pwa-512x512.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: withBase('pwa-maskable-512x512.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -63,34 +73,34 @@ export default defineConfig(() => {
               name: 'Open Chats',
               short_name: 'Chats',
               description: 'Go directly to your Hey Yoo chats and room',
-              url: '/?autostart=1&tab=home',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${basePath}?autostart=1&tab=home`,
+              icons: [{ src: withBase('pwa-192x192.png'), sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'JAIS AI',
               short_name: 'JAIS',
               description: 'Talk with JAIS multilingual AI',
-              url: '/?autostart=1&overlay=jais',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${basePath}?autostart=1&overlay=jais`,
+              icons: [{ src: withBase('pwa-192x192.png'), sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Invite Friends',
               short_name: 'Invite',
               description: 'Send email or QR code invite',
-              url: '/?autostart=1&overlay=invite',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${basePath}?autostart=1&overlay=invite`,
+              icons: [{ src: withBase('pwa-192x192.png'), sizes: '192x192', type: 'image/png' }],
             },
           ],
           screenshots: [
             {
-              src: '/screenshot-mobile.png',
+              src: withBase('screenshot-mobile.png'),
               sizes: '540x960',
               type: 'image/png',
               form_factor: 'narrow',
               label: 'Hey Yoo mobile chats and owned chat rooms',
             },
             {
-              src: '/screenshot-wide.png',
+              src: withBase('screenshot-wide.png'),
               sizes: '1280x720',
               type: 'image/png',
               form_factor: 'wide',
@@ -106,7 +116,7 @@ export default defineConfig(() => {
             '**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,webmanifest}',
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallback: '/index.html',
+          navigateFallback: withBase('index.html'),
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
